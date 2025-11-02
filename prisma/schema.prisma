@@ -1,0 +1,241 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  role      String   // UserRole as String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  agency        Agency?
+  influencer    Influencer?
+  messages      Message[]
+  chatRooms     ChatRoomParticipant[]
+  analytics     Analytics[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Agency {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  companyName String
+  description String?
+  website     String?
+  phone       String?
+  address     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaigns Campaign[]
+
+  @@map("agencies")
+}
+
+model Influencer {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  name         String
+  bio          String?
+  avatar       String?
+  followers    Int      @default(0)
+  engagement   Float    @default(0)
+  platform     String   // Platform as String instead of enum
+  categories   String   // JSON string of categories
+  tags         String   // JSON string of tags
+  location     String?
+  priceRange   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applications   CampaignApplication[]
+  portfolioItems PortfolioItem[]
+
+  @@map("influencers")
+}
+
+model Campaign {
+  id          String   @id @default(cuid())
+  agencyId    String
+  title       String
+  description String
+  budget      Int
+  startDate   DateTime
+  endDate     DateTime
+  status      String   @default("DRAFT") // CampaignStatus as String
+  categories  String   // JSON string of categories
+  tags        String   // JSON string of tags
+  requirements String?
+  deliverables String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  agency       Agency                @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  applications CampaignApplication[]
+  reviews      Review[]
+
+  @@map("campaigns")
+}
+
+model CampaignApplication {
+  id          String   @id @default(cuid())
+  campaignId  String
+  influencerId String
+  status      String   @default("PENDING") // ApplicationStatus as String
+  message     String?
+  proposedPrice Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  campaign   Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  influencer Influencer @relation(fields: [influencerId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, influencerId])
+  @@map("campaign_applications")
+}
+
+model PortfolioItem {
+  id           String   @id @default(cuid())
+  influencerId String
+  title        String
+  description  String?
+  imageUrl     String
+  platform     String   // Platform as String
+  metrics      String?  // JSON object with engagement metrics
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  influencer Influencer @relation(fields: [influencerId], references: [id], onDelete: Cascade)
+
+  @@map("portfolio_items")
+}
+
+model ChatRoom {
+  id        String   @id @default(cuid())
+  campaignId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  participants ChatRoomParticipant[]
+  messages     Message[]
+
+  @@map("chat_rooms")
+}
+
+model ChatRoomParticipant {
+  id         String   @id @default(cuid())
+  chatRoomId String
+  userId     String
+  joinedAt   DateTime @default(now())
+
+  // Relations
+  chatRoom ChatRoom @relation(fields: [chatRoomId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([chatRoomId, userId])
+  @@map("chat_room_participants")
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  chatRoomId String
+  userId     String
+  content    String
+  createdAt  DateTime @default(now())
+
+  // Relations
+  chatRoom ChatRoom @relation(fields: [chatRoomId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("messages")
+}
+
+model Analytics {
+  id          String   @id @default(cuid())
+  userId      String
+  type        String   // "CAMPAIGN_VIEW", "PROFILE_VIEW", "APPLICATION_SUBMIT", etc.
+  entityId    String?  // ID of the related entity (campaign, influencer, etc.)
+  metadata    String?  // JSON string with additional data
+  createdAt   DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("analytics")
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  campaignId  String
+  reviewerId  String   // User who wrote the review
+  revieweeId  String   // User being reviewed
+  rating      Int      // 1-5 stars
+  comment     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, reviewerId])
+  @@map("reviews")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      String   // "CAMPAIGN_UPDATE", "APPLICATION_STATUS", "MESSAGE", etc.
+  isRead    Boolean  @default(false)
+  metadata  String?  // JSON string with additional data
+  createdAt DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model Payment {
+  id            String   @id @default(cuid())
+  campaignId    String
+  payerId       String   // User who pays
+  payeeId       String   // User who receives payment
+  amount        Int      // Amount in cents
+  platformFee   Int      // Platform fee in cents
+  status        String   @default("PENDING") // "PENDING", "COMPLETED", "FAILED", "REFUNDED"
+  paymentMethod String?  // "CREDIT_CARD", "BANK_TRANSFER", etc.
+  transactionId String?  // External payment processor transaction ID
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("payments")
+}
+
+// Enums are replaced with String fields for SQLite compatibility
+// UserRole: "AGENCY" | "INFLUENCER"
+// Platform: "INSTAGRAM" | "YOUTUBE" | "TIKTOK" | "TWITTER" | "FACEBOOK" | "BLOG" | "OTHER"
+// CampaignStatus: "DRAFT" | "ACTIVE" | "COMPLETED" | "CANCELLED"
+// ApplicationStatus: "PENDING" | "ACCEPTED" | "REJECTED" | "COMPLETED"
